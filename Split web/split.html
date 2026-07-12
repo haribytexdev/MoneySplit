@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tally &mdash; Split the Balance Fairly</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Inter', sans-serif;
+    background: #101B2E;
+    background-image: radial-gradient(circle at 15% 0%, rgba(200,155,93,0.09), transparent 45%),
+                       radial-gradient(circle at 90% 20%, rgba(111,169,138,0.08), transparent 40%);
+    color: #EDE6D6;
+    min-height: 100vh;
+    padding: 3rem 1.25rem 5rem;
+  }
+  .font-display { font-family: 'Fraunces', serif; }
+  .font-mono { font-family: 'IBM Plex Mono', monospace; }
+
+  .wrap { max-width: 620px; margin: 0 auto; }
+
+  .eyebrow {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 14px;
+    color: #C89B5D; font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600;
+  }
+  h1 {
+    font-size: clamp(2rem, 6vw, 2.9rem); font-weight: 600; line-height: 1.1; margin: 0 0 10px;
+  }
+  h1 em { color: #C89B5D; font-style: italic; }
+  .sub { color: #8B93A6; font-size: 1rem; line-height: 1.6; margin-bottom: 2.25rem; max-width: 480px; }
+
+  .card {
+    background: #EDE6D6; color: #101B2E; border-radius: 18px;
+    box-shadow: 0 20px 45px -20px rgba(0,0,0,0.55);
+    padding: 1.85rem 1.85rem 1.6rem;
+  }
+
+  .step-label {
+    font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; color: #8B93A6;
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px;
+  }
+  .step-title { font-size: 1.25rem; font-weight: 600; margin-bottom: 1.2rem; font-family: 'Fraunces', serif; }
+
+  label.field-label { font-size: 0.82rem; font-weight: 600; display: block; margin-bottom: 6px; }
+
+  input[type="text"], input[type="number"] {
+    width: 100%; font-family: 'IBM Plex Mono', monospace; font-size: 1rem;
+    border: none; border-bottom: 1.5px solid rgba(16,27,46,0.2); background: transparent;
+    padding: 0.5rem 0.15rem; margin-bottom: 1.3rem; color: #101B2E;
+  }
+  input[type="text"]:focus, input[type="number"]:focus { outline: none; border-bottom-color: #C89B5D; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; border: none; border-radius: 10px;
+    padding: 0.65rem 1.2rem; font-weight: 600; font-size: 0.9rem; cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease; font-family: 'Inter', sans-serif;
+  }
+  .btn-gold { background: #C89B5D; color: #101B2E; }
+  .btn-gold:hover { transform: translateY(-1px); box-shadow: 0 8px 20px -8px rgba(200,155,93,0.6); }
+  .btn-gold:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-outline { background: transparent; border: 1px dashed rgba(16,27,46,0.3); color: #101B2E; }
+  .btn-outline:hover { border-color: #C89B5D; color: #8a6a30; }
+  .btn-ghost-dark { background: transparent; border: 1px dashed rgba(237,230,214,0.35); color: #EDE6D6; }
+  .btn-ghost-dark:hover { border-color: #C89B5D; color: #C89B5D; }
+
+  .member-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0.55rem 0; border-bottom: 1px dashed rgba(16,27,46,0.15); font-family: 'IBM Plex Mono', monospace;
+  }
+  .member-row:last-child { border-bottom: none; }
+  .member-row .rm {
+    background: none; border: none; color: rgba(16,27,46,0.35); cursor: pointer; font-size: 1.1rem; line-height: 1;
+  }
+  .member-row .rm:hover { color: #C1603F; }
+
+  .empty-hint { color: #8B93A6; font-size: 0.85rem; padding: 0.75rem 0; font-style: italic; }
+
+  .btn-row { display: flex; gap: 10px; margin-top: 1.4rem; flex-wrap: wrap; }
+
+  /* Modal overlay */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(16,27,46,0.72); backdrop-filter: blur(3px);
+    display: none; align-items: center; justify-content: center; z-index: 50; padding: 1rem;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: #EDE6D6; color: #101B2E; border-radius: 16px; padding: 1.8rem 1.9rem;
+    max-width: 380px; width: 100%; box-shadow: 0 30px 60px -20px rgba(0,0,0,0.6);
+    animation: pop 0.25s cubic-bezier(0.16,1,0.3,1);
+  }
+  @keyframes pop { from { opacity: 0; transform: scale(0.92) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+  .modal-progress { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; color: #8B93A6; margin-bottom: 8px; }
+  .modal h3 { font-family: 'Fraunces', serif; font-size: 1.2rem; margin: 0 0 1.1rem; }
+
+  /* Table */
+  table.result-table { width: 100%; border-collapse: collapse; font-family: 'IBM Plex Mono', monospace; font-size: 0.88rem; }
+  table.result-table th {
+    text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em;
+    color: #8B93A6; font-family: 'Inter', sans-serif; font-weight: 600; padding-bottom: 8px;
+    border-bottom: 1.5px solid rgba(16,27,46,0.2);
+  }
+  table.result-table td { padding: 0.65rem 0.2rem; border-bottom: 1px dashed rgba(16,27,46,0.15); }
+  table.result-table tr:last-child td { border-bottom: none; }
+  table.result-table td.num { text-align: right; }
+  .pos { color: #3f6e55; font-weight: 600; }
+  .neg { color: #8a3d28; font-weight: 600; }
+
+  .stat-row { display: flex; gap: 10px; margin-bottom: 1.4rem; flex-wrap: wrap; }
+  .stat-chip { flex: 1; min-width: 130px; background: rgba(16,27,46,0.06); border-radius: 12px; padding: 0.8rem 1rem; }
+  .stat-chip .lbl { font-size: 0.7rem; color: #8B93A6; font-family: 'IBM Plex Mono', monospace; }
+  .stat-chip .val { font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 1.02rem; margin-top: 2px; }
+
+  .perforation { display: flex; gap: 7px; justify-content: center; padding: 0 0 1rem; overflow: hidden; }
+  .perforation span { width: 9px; height: 9px; border-radius: 50%; background: #101B2E; flex-shrink: 0; }
+
+  .footnote { text-align: center; margin-top: 2.2rem; color: #8B93A6; font-size: 0.78rem; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="eyebrow">&#128179; Tally</div>
+  <h1>Split what's left, <em>fairly.</em></h1>
+  <p class="sub">Add your event, list who contributed, enter the total spent &mdash; the leftover balance gets divided in proportion to what each person put in.</p>
+
+  <div class="card" id="card"></div>
+
+  <div class="footnote">Refunds are calculated proportional to each person's contribution &mdash; not split evenly.</div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+  // ---------- State ----------
+  const state = {
+    eventName: "",
+    members: [],       // {id, name}
+    amounts: {},        // id -> contribution amount
+    totalSpent: null,
+    step: "event"       // event | members | amounts(modal) | spent | confirm(modal) | result
+  };
+  let idSeq = 1;
+  let amountStepIndex = 0;
+
+  const card = document.getElementById("card");
+  const overlay = document.getElementById("overlay");
+  const modal = document.getElementById("modal");
+  const fmt = (n) => "\u20B9" + Math.abs(Math.round(n)).toLocaleString("en-IN");
+
+  function showModal(html) {
+    modal.innerHTML = html;
+    overlay.classList.add("show");
+  }
+  function hideModal() {
+    overlay.classList.remove("show");
+  }
+
+  // ---------- Step 1: Event name ----------
+  function renderEventStep() {
+    card.innerHTML = `
+      <div class="step-label">Step 1 of 4</div>
+      <div class="step-title">Name this event</div>
+      <label class="field-label">Event / trip name</label>
+      <input type="text" id="eventInput" placeholder="e.g. Ooty Weekend Trip" value="${state.eventName}">
+      <div class="btn-row">
+        <button class="btn btn-gold" id="nextFromEvent">Continue &rarr;</button>
+      </div>
+    `;
+    document.getElementById("nextFromEvent").onclick = () => {
+      const val = document.getElementById("eventInput").value.trim();
+      if (!val) { flash("eventInput"); return; }
+      state.eventName = val;
+      state.step = "members";
+      renderMembersStep();
+    };
+  }
+
+  // ---------- Step 2: Add members ----------
+  function renderMembersStep() {
+    card.innerHTML = `
+      <div class="step-label">Step 2 of 4 &middot; ${escapeHtml(state.eventName)}</div>
+      <div class="step-title">Add members</div>
+      <label class="field-label">Member name</label>
+      <div style="display:flex; gap:10px; align-items:flex-start;">
+        <input type="text" id="memberInput" placeholder="e.g. Arjun" style="margin-bottom:0.6rem;">
+      </div>
+      <button class="btn btn-outline" id="addMemberBtn" style="margin-bottom:1.2rem;">+ Add member</button>
+      <div id="memberList">${renderMemberListHtml()}</div>
+      <div class="btn-row">
+        <button class="btn btn-gold" id="nextFromMembers" ${state.members.length < 2 ? "disabled" : ""}>
+          Continue &rarr;
+        </button>
+      </div>
+    `;
+    const input = document.getElementById("memberInput");
+    const addMember = () => {
+      const val = input.value.trim();
+      if (!val) { flash("memberInput"); return; }
+      state.members.push({ id: idSeq++, name: val });
+      input.value = "";
+      renderMembersStep();
+      document.getElementById("memberInput").focus();
+    };
+    document.getElementById("addMemberBtn").onclick = addMember;
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addMember(); } });
+
+    document.querySelectorAll(".rm").forEach((btn) => {
+      btn.onclick = () => {
+        const id = Number(btn.dataset.id);
+        state.members = state.members.filter((m) => m.id !== id);
+        delete state.amounts[id];
+        renderMembersStep();
+      };
+    });
+
+    const nextBtn = document.getElementById("nextFromMembers");
+    nextBtn.onclick = () => {
+      if (state.members.length < 2) return;
+      amountStepIndex = 0;
+      askNextAmount();
+    };
+  }
+
+  function renderMemberListHtml() {
+    if (state.members.length === 0) {
+      return `<div class="empty-hint">No members added yet.</div>`;
+    }
+    return state.members.map((m) => `
+      <div class="member-row">
+        <span>${escapeHtml(m.name)}</span>
+        <button class="rm" data-id="${m.id}" title="Remove">&times;</button>
+      </div>
+    `).join("");
+  }
+
+  // ---------- Step 3: Ask each member's contribution amount, one by one (modal) ----------
+  function askNextAmount() {
+    if (amountStepIndex >= state.members.length) {
+      hideModal();
+      state.step = "spent";
+      renderSpentStep();
+      return;
+    }
+    const member = state.members[amountStepIndex];
+    showModal(`
+      <div class="modal-progress">Member ${amountStepIndex + 1} of ${state.members.length}</div>
+      <h3>How much did <em style="color:#C89B5D; font-style:normal;">${escapeHtml(member.name)}</em> contribute?</h3>
+      <label class="field-label">Amount (&#8377;)</label>
+      <input type="number" id="amountInput" placeholder="0" min="0" value="${state.amounts[member.id] ?? ""}">
+      <div class="btn-row">
+        <button class="btn btn-gold" id="amountNextBtn">${amountStepIndex === state.members.length - 1 ? "Done" : "Next \u2192"}</button>
+      </div>
+    `);
+    const input = document.getElementById("amountInput");
+    setTimeout(() => input.focus(), 50);
+    const submit = () => {
+      const val = Number(input.value);
+      if (input.value === "" || isNaN(val) || val < 0) { flash("amountInput"); return; }
+      state.amounts[member.id] = val;
+      amountStepIndex += 1;
+      askNextAmount();
+    };
+    document.getElementById("amountNextBtn").onclick = submit;
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+  }
+
+  // ---------- Step 4: Total amount spent ----------
+  function renderSpentStep() {
+    const totalCollected = sumContributions();
+    card.innerHTML = `
+      <div class="step-label">Step 3 of 4 &middot; ${escapeHtml(state.eventName)}</div>
+      <div class="step-title">Total amount spent</div>
+      <div class="stat-row">
+        <div class="stat-chip">
+          <div class="lbl">total collected</div>
+          <div class="val">${fmt(totalCollected)}</div>
+        </div>
+      </div>
+      <label class="field-label">How much was actually spent on the trip / event?</label>
+      <input type="number" id="spentInput" placeholder="0" min="0" value="${state.totalSpent ?? ""}">
+      <div class="btn-row">
+        <button class="btn btn-gold" id="calcBtn">Calculate balance &rarr;</button>
+      </div>
+    `;
+    document.getElementById("calcBtn").onclick = () => {
+      const input = document.getElementById("spentInput");
+      const val = Number(input.value);
+      if (input.value === "" || isNaN(val) || val < 0) { flash("spentInput"); return; }
+      state.totalSpent = val;
+      const remaining = totalCollected - val;
+      showConfirmPopup(remaining);
+    };
+  }
+
+  // ---------- Confirm popup ----------
+  function showConfirmPopup(remaining) {
+    const positive = remaining >= 0;
+    showModal(`
+      <h3>${positive ? "Ready to divide the balance?" : "Spending exceeds collection"}</h3>
+      <p style="font-size:0.92rem; color:#4a5568; line-height:1.55; margin-bottom:1.4rem;">
+        ${positive
+          ? `There's <strong>${fmt(remaining)}</strong> left over. Divide it among ${state.members.length} members based on how much each one contributed?`
+          : `Everyone spent <strong>${fmt(Math.abs(remaining))}</strong> more than what was collected. Split this shortfall proportionally instead?`}
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-outline" id="cancelDivide">Go back</button>
+        <button class="btn btn-gold" id="confirmDivide">${positive ? "Divide balance" : "Split shortfall"}</button>
+      </div>
+    `);
+    document.getElementById("cancelDivide").onclick = () => { hideModal(); };
+    document.getElementById("confirmDivide").onclick = () => {
+      hideModal();
+      renderResultStep(remaining);
+    };
+  }
+
+  // ---------- Step 5: Result table ----------
+  function renderResultStep(remaining) {
+    const totalCollected = sumContributions();
+    const rows = state.members.map((m) => {
+      const contribution = state.amounts[m.id] || 0;
+      const share = totalCollected > 0 ? contribution / totalCollected : 0;
+      const amount = share * remaining;
+      return { name: m.name, contribution, share, amount };
+    });
+
+    card.innerHTML = `
+      <div class="perforation">${'<span></span>'.repeat(20)}</div>
+      <div class="step-label">Step 4 of 4 &middot; ${escapeHtml(state.eventName)}</div>
+      <div class="step-title">Final settlement</div>
+      <div class="stat-row">
+        <div class="stat-chip">
+          <div class="lbl">collected</div>
+          <div class="val">${fmt(totalCollected)}</div>
+        </div>
+        <div class="stat-chip">
+          <div class="lbl">spent</div>
+          <div class="val">${fmt(state.totalSpent)}</div>
+        </div>
+        <div class="stat-chip">
+          <div class="lbl">${remaining >= 0 ? "to refund" : "shortfall"}</div>
+          <div class="val" style="color:${remaining >= 0 ? "#3f6e55" : "#8a3d28"}">${fmt(remaining)}</div>
+        </div>
+      </div>
+      <table class="result-table">
+        <thead>
+          <tr><th>Member</th><th class="num">Contributed</th><th class="num">Share</th><th class="num">${remaining >= 0 ? "Gets back" : "Owes more"}</th></tr>
+        </thead>
+        <tbody>
+          ${rows.map((r) => `
+            <tr>
+              <td>${escapeHtml(r.name)}</td>
+              <td class="num">${fmt(r.contribution)}</td>
+              <td class="num">${(r.share * 100).toFixed(1)}%</td>
+              <td class="num ${r.amount >= 0 ? "pos" : "neg"}">${fmt(r.amount)}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+      <div class="btn-row">
+        <button class="btn btn-outline" id="startOverBtn">Start over</button>
+      </div>
+    `;
+    document.getElementById("startOverBtn").onclick = resetAll;
+  }
+
+  // ---------- Helpers ----------
+  function sumContributions() {
+    return state.members.reduce((s, m) => s + (state.amounts[m.id] || 0), 0);
+  }
+  function escapeHtml(str) {
+    const d = document.createElement("div");
+    d.textContent = str;
+    return d.innerHTML;
+  }
+  function flash(id) {
+    const el = document.getElementById(id);
+    el.style.borderBottomColor = "#C1603F";
+    el.focus();
+    setTimeout(() => { el.style.borderBottomColor = ""; }, 700);
+  }
+  function resetAll() {
+    state.eventName = "";
+    state.members = [];
+    state.amounts = {};
+    state.totalSpent = null;
+    idSeq = 1;
+    amountStepIndex = 0;
+    renderEventStep();
+  }
+
+  // ---------- Init ----------
+  renderEventStep();
+</script>
+
+</body>
+</html>
